@@ -195,8 +195,7 @@ def test_benchmark_evaluate_on_sparse_grid(benchmark, parallel):
         ctx.execute(f, Tr.knots[:, :10])
 
         def run():
-            evals, *_ = evaluate_on_sparse_grid(f, S=None, Sr=Tr, parallel_ctx=ctx)
-            return evals
+            return evaluate_on_sparse_grid(f, Tr, parallel_ctx=ctx).evals
 
         result = benchmark(run)
     expected = f(Tr.knots)
@@ -212,7 +211,7 @@ def test_benchmark_evaluate_on_sparse_grid_recycling(benchmark, parallel):
     f = _high_latency_func
 
     # Old evaluations on the smaller grid (recycling source)
-    evals_old, *_ = evaluate_on_sparse_grid(f, S=None, Sr=Sr)
+    res_old = evaluate_on_sparse_grid(f, Sr)
 
     ctx_kwargs = dict(min_workload_size=10, max_workers=2)
     if not parallel:
@@ -222,9 +221,8 @@ def test_benchmark_evaluate_on_sparse_grid_recycling(benchmark, parallel):
         ctx.execute(f, Tr.knots[:, :10])
 
         def run():
-            evals, *_ = evaluate_on_sparse_grid(
-                f, T, Sr=Tr, evals_old=evals_old, S_old=S, Sr_old=Sr, parallel_ctx=ctx)
-            return evals
+            return evaluate_on_sparse_grid(f, T, previous=res_old,
+                                           parallel_ctx=ctx).evals
 
         result = benchmark(run)
     expected = f(Tr.knots)

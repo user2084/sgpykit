@@ -62,17 +62,18 @@ class ParallelContext:
     --------
     >>> # Basic usage with threshold
     >>> with ParallelContext(min_workload_size=20, max_workers=4) as ctx:
-    ...     f_eval, *_ = evaluate_on_sparse_grid(f, S, Sr, parallel_ctx=ctx)
+    ...     res = evaluate_on_sparse_grid(f, S, parallel_ctx=ctx)
+    ...     f_eval = res.evals
     >>>
     >>> # Custom parallelization condition
     >>> with ParallelContext(
     ...     parallel_condition=lambda n, pts: n > 50 or (n > 20 and pts.shape[0] > 3)
     ... ) as ctx:
-    ...     f_eval, *_ = evaluate_on_sparse_grid(f, S, Sr, parallel_ctx=ctx)
+    ...     f_eval = evaluate_on_sparse_grid(f, S, parallel_ctx=ctx).evals
     >>>
     >>> # Control chunk size for batching
     >>> with ParallelContext(min_workload_size=100, min_items_per_worker=10) as ctx:
-    ...     f_eval, *_ = evaluate_on_sparse_grid(f, S, Sr, parallel_ctx=ctx)
+    ...     f_eval = evaluate_on_sparse_grid(f, S, parallel_ctx=ctx).evals
 
     Backend selection guide
     -----------------------

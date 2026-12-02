@@ -17,7 +17,7 @@ def test_derive_sparse_grid():
     knots2 = lambda n: sg.knots_CC(n, aa[1], bb[1])
     S,_ = sg.create_sparse_grid(N, w, [knots1, knots2], sg.lev2knots_doubling)
     Sr = sg.reduce_sparse_grid(S)
-    f_on_grid,*_ = sg.evaluate_on_sparse_grid(f, S=None, Sr=Sr)
+    f_on_grid = sg.evaluate_on_sparse_grid(f, Sr).evals
 
     x1 = np.linspace(aa[0], bb[0], 10)
     x2 = np.linspace(aa[1], bb[1], 30)

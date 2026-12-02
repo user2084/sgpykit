@@ -13,8 +13,22 @@ def test_quadrature_on_sparse_grid():
     knots = lambda n: knots_CC(n, -1, 1, 'nonprob')
     S, _ = create_sparse_grid(N, w, knots, lev2knots_doubling)
     Sr = reduce_sparse_grid(S)
-    result,_ = quadrature_on_sparse_grid(lambda x: f(x, b), S=None, Sr=Sr)
+    result, _ = quadrature_on_sparse_grid(lambda x: f(x, b), Sr)
     assert np.isclose(result, 1.883984044753591)
+
+
+def test_quadrature_on_sparse_grid_evals_matrix():
+    # f given as an already-computed evaluations matrix on a reduced grid
+    f = lambda x: np.sum(x**2, axis=0, keepdims=True)
+    N, w = 2, 4
+    knots = lambda n: knots_CC(n, -1, 1, 'nonprob')
+    S, _ = create_sparse_grid(N, w, knots, lev2knots_doubling)
+    Sr = reduce_sparse_grid(S)
+    result_ref, res_ref = quadrature_on_sparse_grid(f, Sr)
+    # legacy escape hatch: pass the evals matrix directly
+    result, res = quadrature_on_sparse_grid(res_ref.evals, Sr)
+    assert res is None
+    np.testing.assert_allclose(result, result_ref)
 
 
 def test_quadrature_on_sparse_grid_complex():
@@ -25,9 +39,9 @@ def test_quadrature_on_sparse_grid_complex():
     S, _ = create_sparse_grid(N, w, knots, lev2knots_doubling)
     Sr = reduce_sparse_grid(S)
     f_real = lambda x: np.sum(x**2, axis=0, keepdims=True)
-    result_real, _ = quadrature_on_sparse_grid(f_real, S=None, Sr=Sr)
+    result_real, _ = quadrature_on_sparse_grid(f_real, Sr)
     f = lambda x: (1 + 2j) * f_real(x)
-    result, evals = quadrature_on_sparse_grid(f, S=None, Sr=Sr)
+    result, res = quadrature_on_sparse_grid(f, Sr)
     assert np.iscomplexobj(result)
     np.testing.assert_allclose(result, (1 + 2j) * result_real, atol=1e-13)
 
@@ -40,14 +54,12 @@ def test_quadrature_on_sparse_grid_recycle():
     w = 3
     knots = lambda n: knots_CC(n, -2, 1, 'prob')
     S, _ = create_sparse_grid(N, w, knots, lev2knots_doubling)
-    Sr = reduce_sparse_grid(S)
-    IS, evals_S = quadrature_on_sparse_grid(lambda x: f(x, b), S=None, Sr=Sr)
+    IS, res_S = quadrature_on_sparse_grid(lambda x: f(x, b), S)
     assert np.isclose(IS, 0.228763833671746)
     # the new grid
     w = w+1
     T, _ = create_sparse_grid(N, w, knots, lev2knots_doubling)
-    Tr = reduce_sparse_grid(T)
-    IT_rec, _ = quadrature_on_sparse_grid(lambda x: f(x, b), S=T, Sr=Tr, evals_old=evals_S, S_old=S, Sr_old=Sr)
+    IT_rec, res_T = quadrature_on_sparse_grid(lambda x: f(x, b), T, previous=res_S)
     assert np.isclose(IT_rec, 0.228763833671746)
 
 
@@ -65,57 +77,57 @@ def test_quadrature_on_sparse_grid_with_parallel():
     N = 2
     w = 4
     knots = lambda n: knots_CC(n, -1, 1, 'nonprob')
-    
+
     # Create grid
     S, _ = create_sparse_grid(N, w, knots, lev2knots_doubling)
     Sr = reduce_sparse_grid(S)
-    
+
     # Serial execution
-    result_serial, evals_serial = quadrature_on_sparse_grid(f, S=None, Sr=Sr)
-    
+    result_serial, res_serial = quadrature_on_sparse_grid(f, Sr)
+
     # Parallel execution with threshold met
     with ParallelContext(min_workload_size=10, max_workers=2) as ctx:
-        result_parallel, evals_parallel = quadrature_on_sparse_grid(f, S=None, Sr=Sr, parallel_ctx=ctx)
-    
+        result_parallel, res_parallel = quadrature_on_sparse_grid(f, Sr, parallel_ctx=ctx)
+
     # Results should be identical
     np.testing.assert_allclose(result_serial, result_parallel)
-    np.testing.assert_allclose(evals_serial, evals_parallel)
+    np.testing.assert_allclose(res_serial.evals, res_parallel.evals)
 
 
 def test_quadrature_on_sparse_grid_parallel_with_recycling():
     """Test quadrature_on_sparse_grid with parallel context and evaluation recycling."""
     f = _prod_power_func
     N = 2
-    
+
     # Starting grid
     w = 3
     knots = lambda n: knots_CC(n, -2, 1, 'prob')
     S, _ = create_sparse_grid(N, w, knots, lev2knots_doubling)
     Sr = reduce_sparse_grid(S)
-    
+
     # Serial execution
-    IS_serial, evals_S_serial = quadrature_on_sparse_grid(f, S=None, Sr=Sr)
-    
+    IS_serial, res_S_serial = quadrature_on_sparse_grid(f, S)
+
     # Parallel execution
     with ParallelContext(min_workload_size=5, max_workers=2) as ctx:
-        IS_parallel, evals_S_parallel = quadrature_on_sparse_grid(f, S=None, Sr=Sr, parallel_ctx=ctx)
-    
+        IS_parallel, res_S_parallel = quadrature_on_sparse_grid(f, S, parallel_ctx=ctx)
+
     # Results should be identical
     np.testing.assert_allclose(IS_serial, IS_parallel)
-    np.testing.assert_allclose(evals_S_serial, evals_S_parallel)
-    
+    np.testing.assert_allclose(res_S_serial.evals, res_S_parallel.evals)
+
     # New grid with recycling
     w = w + 1
     T, _ = create_sparse_grid(N, w, knots, lev2knots_doubling)
-    Tr = reduce_sparse_grid(T)
-    
+
     # Serial execution with recycling
-    IT_rec_serial, _ = quadrature_on_sparse_grid(f, S=T, Sr=Tr, evals_old=evals_S_serial, S_old=S, Sr_old=Sr)
-    
+    IT_rec_serial, _ = quadrature_on_sparse_grid(f, T, previous=res_S_serial)
+
     # Parallel execution with recycling
     with ParallelContext(min_workload_size=5, max_workers=2) as ctx:
-        IT_rec_parallel, _ = quadrature_on_sparse_grid(f, S=T, Sr=Tr, evals_old=evals_S_parallel, S_old=S, Sr_old=Sr, parallel_ctx=ctx)
-    
+        IT_rec_parallel, _ = quadrature_on_sparse_grid(f, T, previous=res_S_parallel,
+                                                       parallel_ctx=ctx)
+
     # Results should be identical
     np.testing.assert_allclose(IT_rec_serial, IT_rec_parallel)
 
@@ -126,18 +138,18 @@ def test_quadrature_on_sparse_grid_parallel_below_threshold():
     N = 2
     w = 2  # Small grid
     knots = lambda n: knots_CC(n, -1, 1, 'nonprob')
-    
+
     # Create small grid
     S, _ = create_sparse_grid(N, w, knots, lev2knots_doubling)
     Sr = reduce_sparse_grid(S)
-    
+
     # Serial execution
-    result_serial, evals_serial = quadrature_on_sparse_grid(f, S=None, Sr=Sr)
-    
+    result_serial, res_serial = quadrature_on_sparse_grid(f, Sr)
+
     # Parallel execution with threshold not met (high threshold)
     with ParallelContext(min_workload_size=1000, max_workers=2) as ctx:
-        result_parallel, evals_parallel = quadrature_on_sparse_grid(f, S=None, Sr=Sr, parallel_ctx=ctx)
-    
+        result_parallel, res_parallel = quadrature_on_sparse_grid(f, Sr, parallel_ctx=ctx)
+
     # Results should be identical (both executed serially)
     np.testing.assert_allclose(result_serial, result_parallel)
-    np.testing.assert_allclose(evals_serial, evals_parallel)
+    np.testing.assert_allclose(res_serial.evals, res_parallel.evals)

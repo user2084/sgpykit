@@ -67,37 +67,42 @@ def mysortrows(A, tol=1e-14):
     if n_rows == 0:
         return a, np.array([], dtype=np.int64)
 
-    # Start with one block containing all row indices (0-based)
-    blocks = [list(range(n_rows))]
+    # Start with one block containing all row indices (0-based). The block
+    # splitting algorithm (its tol-chaining equality is the matching
+    # semantics both reduce_sparse_grid and lookup_merge_and_diff rely on)
+    # stays, but each block split is a numpy operation instead of a Python
+    # `sorted()` with a lambda key and a per-element loop.
+    blocks = [np.arange(n_rows)]
 
     # Process each column left-to-right
     for col in range(n_cols):
         new_blocks = []
         for block in blocks:
-            if len(block) <= 1:
+            if block.size <= 1:
                 new_blocks.append(block)
                 continue
 
             # Sort block by current column (STABLE SORT)
-            block_sorted = sorted(block, key=lambda i: a[i, col])
+            block_sorted = block[np.argsort(a[block, col], kind='stable')]
 
-            # Split into sub-blocks where consecutive rows are within Tol
-            sub_blocks = []
-            current = [block_sorted[0]]
-            for j in range(1, len(block_sorted)):
-                diff = abs(a[block_sorted[j], col] - a[block_sorted[j - 1], col])
-                if diff <= tol:  # Group if within tolerance
-                    current.append(block_sorted[j])
-                else:
-                    sub_blocks.append(current)
-                    current = [block_sorted[j]]
-            sub_blocks.append(current)
-            new_blocks.extend(sub_blocks)
+            # Split into sub-blocks where consecutive rows are within Tol.
+            # Group boundaries: consecutive sorted values whose difference
+            # exceeds tol start a new sub-block.
+            vals = a[block_sorted, col]
+            if block_sorted.size == 1:
+                new_blocks.append(block_sorted)
+                continue
+            boundaries = np.flatnonzero(np.abs(np.diff(vals)) > tol)
+            # start index of each sub-block within block_sorted
+            starts = np.concatenate(([0], boundaries + 1))
+            new_blocks.extend(np.split(block_sorted, starts[1:]))
 
         blocks = new_blocks  # Proceed to next column with new blocks
 
-    # Flatten blocks to get sorted row indices
-    sorted_indices = [idx for block in blocks for idx in block]
+    # Flatten blocks to get sorted row indices (blocks keep the column-sorted
+    # order internally, so concatenating them in order yields the sorted
+    # permutation)
+    sorted_indices = np.concatenate(blocks)
     B = a[sorted_indices, :]
-    idx = np.array(sorted_indices)
+    idx = sorted_indices
     return B, idx

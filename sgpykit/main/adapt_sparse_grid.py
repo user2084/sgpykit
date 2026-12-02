@@ -7,7 +7,11 @@ import numpy as np
 
 from sgpykit.main.create_sparse_grid_add_multiidx import create_sparse_grid_add_multiidx
 from sgpykit.main.create_sparse_grid_multiidx_set import create_sparse_grid_multiidx_set
-from sgpykit.main.evaluate_on_sparse_grid import evaluate_on_sparse_grid
+from sgpykit.main.evaluate_on_sparse_grid import (
+    make_evaluation_result,
+    make_previous_points,
+    evaluate_on_sparse_grid,
+)
 from sgpykit.main.interpolate_on_sparse_grid import interpolate_on_sparse_grid
 from sgpykit.main.reduce_sparse_grid import reduce_sparse_grid
 from sgpykit.src.plot_idx_status import plot_idx_status
@@ -715,7 +719,8 @@ def start_adapt(f, N, knots, lev2knots, prev_adapt, controls):
 
         S,_ = create_sparse_grid_multiidx_set(G, knots, lev2knots)
         Sr = reduce_sparse_grid(S, controls.pts_tol)
-        f_on_Sr,*_ = evaluate_on_sparse_grid(f, None, Sr)  # here we don't need controls.pts_tol, there is no check on new/old points
+        # here we don't need controls.pts_tol, there is no check on new/old points
+        f_on_Sr = evaluate_on_sparse_grid(f, Sr).evals
 
         Hr = copy.copy(Sr)
         f_on_Hr = f_on_Sr.copy() # it is a matrix of size VxM where M is the number of points and f:R^N->R^V
@@ -826,9 +831,13 @@ def compute_profit_idx(ng_idx, f, S, T, Tr, Sr, Hr, f_on_Sr, f_on_Hr, intf, nb_p
     if controls.nested:
         # here we evaluate on new points only. Note that finding which points have been evaluated already
         # relies on multiindex info almost exclusively (because the points are nested) so this is quite efficient
-        f_on_Tr, new_points, idx_newp, *_ = evaluate_on_sparse_grid(
-            f, T, Tr, f_on_Sr, S, Sr, controls.pts_tol
+        res = evaluate_on_sparse_grid(
+            f, T, previous=make_evaluation_result(f_on_Sr, S, Sr),
+            tol=controls.pts_tol,
         )
+        f_on_Tr = res.evals
+        new_points = res.new_points
+        idx_newp = res.new_in_grid
         intnew = f_on_Tr @ Tr.weights.T
 
         newp = idx_newp.size
@@ -845,15 +854,14 @@ def compute_profit_idx(ng_idx, f, S, T, Tr, Sr, Hr, f_on_Sr, f_on_Hr, intf, nb_p
             # here we allow for multiple evaluations of the same point because we recycle from the previous grid only.
             # if the function evaluation is "cheap" this is much faster, because the search for common points relies
             # on multiindices and not on comparison of coordinates
-            f_on_Tr, _, idx_newp, *_ = evaluate_on_sparse_grid(
+            res = evaluate_on_sparse_grid(
                 f,
                 T,
-                Tr,
-                f_on_Sr,
-                S,
-                Sr,
-                controls.pts_tol,
+                previous=make_evaluation_result(f_on_Sr, S, Sr),
+                tol=controls.pts_tol,
             )
+            f_on_Tr = res.evals
+            idx_newp = res.new_in_grid
             intnew = f_on_Tr @ Tr.weights.T
 
             Hr.knots = np.hstack([Hr.knots, Tr.knots[:, idx_newp]])
@@ -869,15 +877,14 @@ def compute_profit_idx(ng_idx, f, S, T, Tr, Sr, Hr, f_on_Sr, f_on_Hr, intf, nb_p
             # (slow)
             # here we want to make sure no multiple evaluations of the same point occur. Thus we look in
             # all points ever visited, but this is expensive because we rely on point coordinates only!
-            f_on_Tr, _, idx_newp, *_ = evaluate_on_sparse_grid(
+            res = evaluate_on_sparse_grid(
                 f,
                 T,
-                Tr,
-                f_on_Hr,
-                None,
-                Hr.knots,  # this is not an error
-                controls.pts_tol,
+                previous=make_previous_points(Hr.knots, f_on_Hr),  # accumulated point set
+                tol=controls.pts_tol,
             )
+            f_on_Tr = res.evals
+            idx_newp = res.new_in_grid
             intnew = f_on_Tr @ Tr.weights.T
 
             Hr.knots = np.hstack([Hr.knots, Tr.knots[:, idx_newp]])

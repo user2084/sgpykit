@@ -6,7 +6,14 @@ from sgpykit.main.create_sparse_grid_add_multiidx import create_sparse_grid_add_
 from sgpykit.main.create_sparse_grid_multiidx_set import create_sparse_grid_multiidx_set
 from sgpykit.main.create_sparse_grid_quick_preset import create_sparse_grid_quick_preset
 from sgpykit.main.derive_sparse_grid import derive_sparse_grid
-from sgpykit.main.evaluate_on_sparse_grid import evaluate_on_sparse_grid
+from sgpykit.main.evaluate_on_sparse_grid import (
+    EvaluationResult,
+    PreviousPoints,
+    evaluate_on_sparse_grid,
+    make_evaluation_result,
+    make_previous_points,
+    recycle_from_points,
+)
 from sgpykit.main.export_sparse_grid_to_file import export_sparse_grid_to_file
 from sgpykit.main.hessian_sparse_grid import hessian_sparse_grid
 from sgpykit.main.interpolate_on_sparse_grid import interpolate_on_sparse_grid
@@ -26,6 +33,11 @@ __all__ = [
     'create_sparse_grid_quick_preset',
     'derive_sparse_grid',
     'evaluate_on_sparse_grid',
+    'EvaluationResult',
+    'PreviousPoints',
+    'make_evaluation_result',
+    'make_previous_points',
+    'recycle_from_points',
     'export_sparse_grid_to_file',
     'hessian_sparse_grid',
     'interpolate_on_sparse_grid',

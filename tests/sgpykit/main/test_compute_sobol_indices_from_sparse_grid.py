@@ -45,7 +45,7 @@ def test_compute_sobol_indices_from_sparse_grid():
     S, _ = sg.create_sparse_grid(N, w, knots, sg.lev2knots_doubling)
     Sr = sg.reduce_sparse_grid(S)
 
-    values_on_grid, *_ = sg.evaluate_on_sparse_grid(f, S=None, Sr=Sr)
+    values_on_grid = sg.evaluate_on_sparse_grid(f, Sr).evals
 
     # Compute Sobol indices
     Sob_i1, Tot_Sob_i1, Mean1, Var1 = sg.compute_sobol_indices_from_sparse_grid(S, Sr, values_on_grid[0, :], domain,

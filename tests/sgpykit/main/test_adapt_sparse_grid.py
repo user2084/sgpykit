@@ -64,7 +64,7 @@ def test_adapt_sparse_grid_examples(f, knots_f, exp_bufint, exp_nobufint, exp_on
     G = adapt_no_buff.private.G
     S, _ = sg.create_sparse_grid_multiidx_set(G, knots_f, lev2knots)
     Sr = sg.reduce_sparse_grid(S)
-    Q, _ = sg.quadrature_on_sparse_grid(f, S=None, Sr=Sr)
+    Q, _ = sg.quadrature_on_sparse_grid(f, Sr)
 
     assert np.isclose(adapt_buff.intf[0], exp_bufint)
     assert np.isclose(adapt_no_buff.intf[0], exp_nobufint)
