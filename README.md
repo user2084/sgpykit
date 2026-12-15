@@ -40,7 +40,7 @@ Import sgpykit (install via github: `pip install git+https://github.com/uncertai
 import sgpykit as sg
 ```
 
-and start working with sparse grids like `sg.create_sparse_grid(...)`.
+and start working with sparse grids like `sg.create_sparse_grid(...)` or `sg.create_sparse_grid_quick_preset(...)`.
 
 - Tutorials are provided in [Sparse Grids Tutorial](./docs-examples/sparse_grids_tutorial.ipynb) and [Adaptive Grids Tutorial](./docs-examples/tutorial_adaptive.ipynb).
 - sgpykit mainly uses numpy as backend. See [differences.md](./differences.md) for more information (relevant for MATLAB users).
@@ -99,9 +99,9 @@ Sr = sg.reduce_sparse_grid(S)
 # -------------------------------------------------
 fs = lambda x: np.exp(sum(x)) # or np.sum(x,axis=0) instead of sum(x)
 
-# evaluate on the *reduced* grid (faster, no duplicate points)
-y,*_ = sg.evaluate_on_sparse_grid(fs, S=None, Sr=Sr)
-function_on_grid = fs(Sr.knots)
+# evaluate on the grid and get a recyclable EvaluationResult
+res = sg.evaluate_on_sparse_grid(fs, Sr)
+function_on_grid = res.evals
 
 # -------------------------------------------------
 # 4. Interpolate the surrogate at new locations
@@ -174,17 +174,17 @@ Sparse grids provide an efficient way to approximate functions and compute weigh
 
 To evaluate a function $f(\mathbf{y})$ using sparse grids:
 
-1. **Create the sparse grid**: Use `create_sparse_grid` to generate the multi-index set $\mathcal{I}$ and the corresponding tensor grids.
-2. **Evaluate the function**: Use `evaluate_on_sparse_grid` to compute $f$ at all sparse grid knots.
+1. **Create the sparse grid**: Use `create_sparse_grid` (or `create_sparse_grid_quick_preset`) to generate the multi-index set $\mathcal{I}$ and the corresponding tensor grids.
+2. **Evaluate the function**: Use `evaluate_on_sparse_grid` to compute $f$ at all sparse grid knots. This returns a recyclable `EvaluationResult` containing the evaluations and grid metadata.
 3. **Interpolate**: Use `interpolate_on_sparse_grid` to evaluate the sparse grid approximation at arbitrary points.
 
 ### Computing Weighted Integrals
 
 To approximate the weighted integral $\int_{\Gamma} f(\mathbf{y}) \rho(\mathbf{y}) \,\mathrm{d}\mathbf{y}$:
 
-1. **Create the sparse grid**: Use `create_sparse_grid` to generate the multi-index set $\mathcal{I}$.
+1. **Create the sparse grid**: Use `create_sparse_grid` (or `create_sparse_grid_quick_preset`) to generate the multi-index set $\mathcal{I}$.
 2. **Evaluate the function**: Use `evaluate_on_sparse_grid` to compute $f$ at all sparse grid knots.
-3. **Compute the integral**: Use `quadrature_on_sparse_grid` to approximate the integral using the combination technique.
+3. **Compute the integral**: Use `quadrature_on_sparse_grid` to approximate the integral using the combination technique. Like evaluation, it can recycle previous results via `EvaluationResult` for increased efficiency.
 
 The final approximation of the weighted integral can be written as:
 
