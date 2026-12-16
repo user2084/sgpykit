@@ -1,6 +1,6 @@
 [project]
 name = "sgpykit"
-version = "0.3.0pre"
+version = "0.3.0b1"
 description = "The Sparse Grids Python Kit provides a Python implementation of sparse grids, and can be used for approximating high-dimensional functions and, in particular, for surrogate-model-based uncertainty quantification."
 authors = [
     {name = "Lorenzo Tamellini et al."}
@@ -41,7 +41,8 @@ test = [
 ]
 doc = [
     "sphinx>=5.0.0,<8.2.0",
-    "notebook>=7.0.0"
+    "notebook>=7.0.0",
+    "ipympl"
 ]
 [project.urls]
 Homepage = "https://github.com/uncertaintyhub/sgpykit"
